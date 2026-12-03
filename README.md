@@ -50,7 +50,7 @@ O chat foi pensado para atender o cliente no momento da decisão financeira (sej
 
 ## Evidências
 
-- *Adicionar aqui prints das tabelas de padrões de gasto / consultas da Plaid e da conversa no web app (sem nenhuma chave ou dado sensível).*
+- O fluxo de consulta, regras de saldo/cartão, conversão USD/BRL e rastreio MCP pode ser testado diretamente abrindo `assistente_financeiro_via_mcp.html` no navegador com os dados simulados de sandbox.
 
 ---
 
