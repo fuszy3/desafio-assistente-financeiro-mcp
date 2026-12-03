@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Assistente Financeiro via MCP — Sandbox &amp; Open Finance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbars and smooth transitions */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.7);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-msg {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500 selection:text-white">
+  <!-- Main App Shell -->
+  <div id="app" class="min-h-screen flex flex-col max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-5 gap-3">
+    <!-- Top Disclaimer Banner (Mandatory Fictional / Sandbox Notice) -->
+    <header class="rounded-2xl border border-amber-400/35 bg-gradient-to-r from-amber-950/80 via-slate-900 to-indigo-950/70 px-4 py-3 shadow-lg">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-400/15 border border-amber-300/40 px-2.5 py-1 text-xs font-semibold text-amber-200">
+            <svg class="w-4 h-4 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z" />
+            </svg>
+            DADOS FICTÍCIOS • SANDBOX
+          </span>
+          <p class="text-xs sm:text-sm text-amber-100/90 leading-snug">
+            <strong>Aviso de Laboratório:</strong> Todos os saldos, cartões e transações são <strong>fictícios de sandbox</strong> (inspirados na Plaid e documentação da Pluggy) e <strong>não representam Open Finance real</strong> nem saldos bancários reais.
+          </p>
+        </div>
+
+        <!-- Global Controls: Currency Toggle + README Modal Button -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <div class="inline-flex items-center rounded-xl bg-slate-900/90 border border-slate-700/80 p-1 text-xs">
+            <button
+              id="btn-currency-usd"
+              type="button"
+              class="px-2.5 py-1 rounded-lg font-medium transition cursor-pointer bg-indigo-600 text-white shadow-sm"
+              aria-pressed="true"
+            >
+              USD ($)
+            </button>
+            <button
+              id="btn-currency-brl"
+              type="button"
+              class="px-2.5 py-1 rounded-lg font-medium transition cursor-pointer text-slate-300 hover:text-white"
+              aria-pressed="false"
+            >
+              BRL (R$)
+            </button>
+          </div>
+
+          <button
+            id="btn-open-readme"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/70 px-3 py-1.5 text-xs font-medium text-slate-100 transition cursor-pointer shadow-sm"
+          >
+            <svg class="w-4 h-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            README / Entrega
+          </button>
+        </div>
+      </div>
+
+      <!-- Declared Exchange Rate Strip -->
+      <div class="mt-2.5 pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-400">
+        <div>
+          <span>Taxa de conversão declarada (sandbox): </span>
+          <strong id="fx-rate-label" class="text-emerald-300 font-mono">1.00 USD = 5.65 BRL</strong>
+          <span class="text-slate-500">• Convenção Plaid: valores positivos (+) nas transações = saída/gasto.</span>
+        </div>
+        <div id="active-trace-summary" class="text-indigo-300 font-mono truncate max-w-full sm:max-w-md">
+          Último trace: pronto para consultar
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace: Chat (Left/Main) + MCP Trace Drawer/Panel (Right) -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[640px]">
+      <!-- Chat Column (7 cols on lg) -->
+      <section class="lg:col-span-7 flex flex-col rounded-2xl border border-slate-800 bg-slate-900/85 shadow-xl overflow-hidden">
+        <!-- Chat Top Bar -->
+        <div class="px-4 py-3 border-b border-slate-800 bg-slate-900 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-md shadow-indigo-950">
+              <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-sm sm:text-base font-semibold text-white leading-tight">
+                Assistente Financeiro via MCP
+              </h1>
+              <p class="text-[11px] sm:text-xs text-slate-400">
+                Cenário: Apoio financeiro conversacional • Item Sandbox <code class="text-indigo-300">item_sandbox_plaid_01</code>
+              </p>
+            </div>
+          </div>
+
+          <button
+            id="btn-clear-chat"
+            type="button"
+            class="text-xs text-slate-400 hover:text-slate-200 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+            title="Reiniciar conversa"
+          >
+            Limpar
+          </button>
+        </div>
+
+        <!-- Quick Prompt Chips -->
+        <div class="px-4 py-2.5 border-b border-slate-800/80 bg-slate-950/50">
+          <div class="text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-2">
+            Atalhos de consulta
+          </div>
+          <div id="quick-chips" class="flex flex-wrap gap-1.5">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <!-- Messages Feed -->
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4">
+          <!-- Messages rendered here -->
+        </div>
+
+        <!-- Chat Input Form -->
+        <form id="chat-form" class="p-3 sm:p-4 border-t border-slate-800 bg-slate-900">
+          <div class="flex items-center gap-2">
+            <input
+              id="chat-input"
+              type="text"
+              autocomplete="off"
+              placeholder="Pergunte sobre saldo, cartão/dívida, transações, padrões de gasto ou Pluggy Item..."
+              class="flex-1 rounded-xl bg-slate-950 border border-slate-700/80 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition"
+            />
+            <button
+              type="submit"
+              class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 px-4 py-2.5 text-sm font-medium text-white transition cursor-pointer shadow-md shadow-indigo-950/60"
+            >
+              <span>Enviar</span>
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+              </svg>
+            </button>
+          </div>
+          <div id="chat-error" class="hidden mt-2 text-xs text-rose-400"></div>
+        </form>
+      </section>
+
+      <!-- MCP Trace / Fluxo MCP Panel (5 cols on lg) -->
+      <aside id="mcp-trace-panel" class="lg:col-span-5 flex flex-col rounded-2xl border border-slate-800 bg-slate-900/85 shadow-xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-800 bg-slate-900 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h2 class="text-sm sm:text-base font-semibold text-white">
+              MCP Trace / Fluxo MCP
+            </h2>
+          </div>
+          <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-400/30">
+            STDIO + HTTP
+          </span>
+        </div>
+
+        <div class="p-4 overflow-y-auto space-y-4 flex-1" id="trace-content">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- README / Entrega Modal -->
+  <div
+    id="readme-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-3 sm:p-6"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="readme-modal-title"
+  >
+    <div class="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
+        <div>
+          <h3 id="readme-modal-title" class="text-base sm:text-lg font-semibold text-white">
+            README / Entrega — Assistente Financeiro via MCP
+          </h3>
+          <p class="text-xs text-slate-400">
+            Resumo arquitetural, configuração Pluggy/Plaid, OpenSpec e checklist de segurança para o repositório GitHub.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="btn-copy-readme"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 text-xs font-medium text-white transition cursor-pointer"
+          >
+            Copiar Markdown
+          </button>
+          <button
+            id="btn-close-readme"
+            type="button"
+            class="rounded-xl bg-slate-800 hover:bg-slate-700 p-2 text-slate-300 hover:text-white transition cursor-pointer"
+            aria-label="Fechar modal"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="readme-copy-feedback" class="hidden bg-emerald-950/80 border-b border-emerald-500/30 px-5 py-2 text-xs text-emerald-200">
+        Conteúdo do README.md copiado para a área de transferência!
+      </div>
+
+      <div id="readme-body" class="p-5 overflow-y-auto space-y-5 text-xs sm:text-sm text-slate-200 leading-relaxed">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * ASSISTENTE FINANCEIRO VIA MCP — SIMULADOR INTERATIVO (SANDBOX / FICTÍCIO)
+     * =========================================================================
+     * Arquitetura de estado e módulos:
+     * 1. SANDBOX_DATA: Contas bancárias/cartão, transações (onde valor > 0 é saída)
+     *    e conceitos da documentação Pluggy (Item, conexão, sincronização).
+     * 2. Currency helper: Formata valores em USD ou BRL com taxa declarada.
+     * 3. MCP Engine (simulateMcpFlow): Classifica a intenção do usuário, seleciona
+     *    a(s) ferramenta(s) MCP apropriada(s), monta payload de request/response e
+     *    gera uma resposta rica e estruturada em português.
+     * 4. UI Renderers: Renderiza mensagens, tabelas de transações, cards de saldo/
+     *    cartão, rastreamento passo a passo do MCP Trace e modal README/Entrega.
+     * =========================================================================
+     */
+
+    (function () {
+      "use strict";
+
+      // Taxa de conversão declarada explicitamente no ambiente de laboratório
+      const FX_RATE_USD_TO_BRL = 5.65;
+
+      const QUICK_PROMPTS = [
+        "Qual é o meu saldo?",
+        "Por que meu cartão aparece como dívida?",
+        "Mostre 3 padrões de gasto",
+        "Gastos por categoria em BRL",
+        "O que é um Item na Pluggy?",
+        "Liste minhas últimas transações"
+      ];
+
+      // Dados fictícios de Sandbox inspirados na Plaid (valores positivos = saída/gasto)
+      const SANDBOX_DATA = {
+        itemMetadata: {
+          item_id: "item_sandbox_plaid_01",
+          institution: "First Platypus Sandbox Bank",
+          environment: "sandbox (fictício)",
+          last_updated: "2026-12-03T01:20:00-03:00",
+          sign_convention: "positive_amount_is_outflow"
+        },
+        accounts: [
+          {
+            account_id: "acc_chk_001",
+            name: "Conta Corrente Principal (Checking)",
+            mask: "4821",
+            type: "depository",
+            subtype: "checking",
+            available_usd: 3420.50,
+            current_usd: 3420.50,
+            limit_usd: null,
+            note: "Saldo disponível para pagamentos e transferências imediatas."
+          },
+          {
+            account_id: "acc_sav_002",
+            name: "Reserva de Emergência (Savings)",
+            mask: "9014",
+            type: "depository",
+            subtype: "savings",
+            available_usd: 8150.00,
+            current_usd: 8150.00,
+            limit_usd: null,
+            note: "Conta de reserva com liquidez programada em ambiente fictício."
+          },
+          {
+            account_id: "acc_cc_003",
+            name: "Cartão de Crédito Sandbox Rewards",
+            mask: "7739",
+            type: "credit",
+            subtype: "credit card",
+            available_usd: 3710.20, // limite total - saldo devedor
+            current_usd: 1289.80,   // saldo devedor atual (dívida / fatura em aberto)
+            limit_usd: 5000.00,
+            note: "Saldo atual representa crédito utilizado / dívida a pagar na fatura."
+          }
+        ],
+        transactions: [
+          {
+            id: "tx_101",
+            date: "2026-12-01",
+            merchant: "Uber Eats / Delivery",
+            category: "Alimentação & Delivery",
+            account: "Cartão Sandbox ••7739",
+            amount_usd: 46.80, // + saída
+            pattern: "Delivery recorrente no fim da tarde"
+          },
+          {
+            id: "tx_102",
+            date: "2026-11-30",
+            merchant: "Cloud & Dev Tools Suite",
+            category: "Assinaturas & Software",
+            account: "Cartão Sandbox ••7739",
+            amount_usd: 89.00, // + saída
+            pattern: "Assinaturas mensais recorrentes"
+          },
+          {
+            id: "tx_103",
+            date: "2026-11-29",
+            merchant: "Mercado do Bairro",
+            category: "Supermercado",
+            account: "Conta Corrente ••4821",
+            amount_usd: 134.40, // + saída
+            pattern: "Compras essenciais em estabelecimentos locais"
+          },
+          {
+            id: "tx_104",
+            date: "2026-11-27",
+            merchant: "Café & Padaria Central",
+            category: "Alimentação & Delivery",
+            account: "Cartão Sandbox ••7739",
+            amount_usd: 18.60, // + saída
+            pattern: "Delivery recorrente no fim da tarde"
+          },
+          {
+            id: "tx_105",
+            date: "2026-11-25",
+            merchant: "Linha Aérea Sandbox Passagens",
+            category: "Viagens & Mobilidade",
+            account: "Cartão Sandbox ••7739",
+            amount_usd: 420.00, // + saída
+            pattern: "Gastos pontuais de maior ticket em viagens"
+          },
+          {
+            id: "tx_106",
+            date: "2026-11-22",
+            merchant: "Workspace Pro Plan",
+            category: "Assinaturas & Software",
+            account: "Conta Corrente ••4821",
+            amount_usd: 32.00, // + saída
+            pattern: "Assinaturas mensais recorrentes"
+          },
+          {
+            id: "tx_107",
+            date: "2026-11-20",
+            merchant: "Restaurante Cantina",
+            category: "Alimentação & Delivery",
+            account: "Cartão Sandbox ••7739",
+            amount_usd: 64.20, // + saída
+            pattern: "Delivery recorrente no fim da tarde"
+          },
+          {
+            id: "tx_108",
+            date: "2026-11-18",
+            merchant: "Crédito / Estorno Promocional Sandbox",
+            category: "Ajustes / Reembolsos",
+            account: "Cartão Sandbox ••7739",
+            amount_usd: -25.00, // - entrada / crédito
+            pattern: "Ajuste / crédito pontual"
+          }
+        ]
+      };
+
+      const appState = {
+        currency: "USD", // "USD" | "BRL"
+        messages: [],
+        traces: [],
+        selectedTraceId: null
+      };
+
+      // DOM References
+      const dom = {
+        btnUsd: document.getElementById("btn-currency-usd"),
+        btnBrl: document.getElementById("btn-currency-brl"),
+        fxRateLabel: document.getElementById("fx-rate-label"),
+        activeTraceSummary: document.getElementById("active-trace-summary"),
+        quickChips: document.getElementById("quick-chips"),
+        chatMessages: document.getElementById("chat-messages"),
+        chatForm: document.getElementById("chat-form"),
+        chatInput: document.getElementById("chat-input"),
+        chatError: document.getElementById("chat-error"),
+        btnClearChat: document.getElementById("btn-clear-chat"),
+        traceContent: document.getElementById("trace-content"),
+        readmeModal: document.getElementById("readme-modal"),
+        btnOpenReadme: document.getElementById("btn-open-readme"),
+        btnCloseReadme: document.getElementById("btn-close-readme"),
+        btnCopyReadme: document.getElementById("btn-copy-readme"),
+        readmeBody: document.getElementById("readme-body"),
+        readmeCopyFeedback: document.getElementById("readme-copy-feedback")
+      };
+
+      /**
+       * Formata valores monetários a partir do valor base em USD.
+       * Se currencyOverride for fornecido, usa-o; caso contrário, usa appState.currency.
+       */
+      function formatMoney(amountUsd, currencyOverride) {
+        const targetCurrency = currencyOverride || appState.currency;
+        if (targetCurrency === "BRL") {
+          const valBrl = amountUsd * FX_RATE_USD_TO_BRL;
+          return new Intl.NumberFormat("pt-BR", {
+            style: "currency",
+            currency: "BRL",
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          }).format(valBrl);
+        }
+        return new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        }).format(amountUsd);
+      }
+
+      function updateCurrencyToggleUI() {
+        const isBrl = appState.currency === "BRL";
+        dom.btnUsd.className = isBrl
+          ? "px-2.5 py-1 rounded-lg font-medium transition cursor-pointer text-slate-300 hover:text-white"
+          : "px-2.5 py-1 rounded-lg font-medium transition cursor-pointer bg-indigo-600 text-white shadow-sm";
+        dom.btnBrl.className = isBrl
+          ? "px-2.5 py-1 rounded-lg font-medium transition cursor-pointer bg-indigo-600 text-white shadow-sm"
+          : "px-2.5 py-1 rounded-lg font-medium transition cursor-pointer text-slate-300 hover:text-white";
+
+        dom.btnUsd.setAttribute("aria-pressed", String(!isBrl));
+        dom.btnBrl.setAttribute("aria-pressed", String(isBrl));
+        dom.fxRateLabel.textContent = `1.00 USD = ${FX_RATE_USD_TO_BRL.toFixed(2)} BRL`;
+      }
+
+      /**
+       * Motor de roteamento MCP: interpreta a pergunta em português, seleciona
+       * a(s) ferramenta(s) MCP, gera payload de request/response e estrutura a resposta.
+       */
+      function processUserQuery(rawText) {
+        const text = rawText.trim();
+        const lower = text.toLowerCase();
+
+        // Detecta pedido explícito de conversão em BRL
+        const forceBrl = /\b(brl|reais|real|r\$)\b/i.test(lower);
+        const effectiveCurrency = forceBrl ? "BRL" : appState.currency;
+        if (forceBrl && appState.currency !== "BRL") {
+          appState.currency = "BRL";
+          updateCurrencyToggleUI();
+        }
+
+        const traceId = "trace_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+        const timestamp = new Date().toLocaleTimeString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        });
+
+        let intent = "Consulta geral de saldo e resumo financeiro";
+        let tools = ["plaid_get_accounts"];
+        let requestPayload = {};
+        let responsePayload = {};
+        let responseKind = "balances";
+        let synthesisNote = "Dados de conta e cartão sintetizados em português com distinção entre saldo disponível e saldo devedor.";
+
+        if (lower.includes("pluggy") || lower.includes("item") || lower.includes("open finance")) {
+          intent = "Explicar conceito de Item na Pluggy e diferença para Sandbox Plaid";
+          tools = ["pluggy_docs_item"];
+          requestPayload = {
+            server: "pluggy-mcp (Streamable HTTP: https://mcp.pluggy.ai/mcp)",
+            tool: "pluggy_docs_item",
+            arguments: { topic: "item_lifecycle_and_open_finance_context" }
+          };
+          responsePayload = {
+            concept: "Item",
+            definition: "Representa a conexão de um usuário a uma instituição financeira específica, com credenciais/consentimento, status de sincronização e recursos associados (contas, transações, investimentos).",
+            lab_note: "Dados fictícios de sandbox não equivalem a consentimento Open Finance regulado em produção."
+          };
+          responseKind = "pluggy_item";
+          synthesisNote = "Explicação baseada na documentação da Pluggy com alerta sobre o escopo de laboratório da Plaid.";
+        } else if (
+          lower.includes("dívida") ||
+          lower.includes("divida") ||
+          lower.includes("cartão") ||
+          lower.includes("cartao") ||
+          lower.includes("fatura")
+        ) {
+          intent = "Explicar por que o saldo do cartão de crédito aparece como dívida";
+          tools = ["plaid_get_accounts"];
+          requestPayload = {
+            server: "mcp-server-plaid (STDIO via uvx)",
+            tool: "plaid_get_accounts",
+            arguments: { item_id: SANDBOX_DATA.itemMetadata.item_id, filter_subtype: "credit" }
+          };
+          const cc = SANDBOX_DATA.accounts.find((a) => a.type === "credit");
+          responsePayload = {
+            account_id: cc.account_id,
+            type: cc.type,
+            current_balance_usd: cc.current_usd,
+            available_limit_usd: cc.available_usd,
+            credit_limit_usd: cc.limit_usd,
+            interpretation: "current balance in a credit card is owed debt / used credit, not cash on hand"
+          };
+          responseKind = "credit_debt";
+          synthesisNote = "Diferença entre conta corrente/depósito (dinheiro disponível) e cartão de crédito (saldo devedor / limite utilizado).";
+        } else if (lower.includes("padr") || lower.includes("3 padr") || lower.includes("hábito") || lower.includes("habito")) {
+          intent = "Identificar 3 padrões de gasto a partir das transações (valores positivos = saída)";
+          tools = ["plaid_get_transactions"];
+          requestPayload = {
+            server: "mcp-server-plaid (STDIO via uvx)",
+            tool: "plaid_get_transactions",
+            arguments: {
+              item_id: SANDBOX_DATA.itemMetadata.item_id,
+              sign_convention: "positive_is_outflow",
+              limit: 8
+            }
+          };
+          responsePayload = {
+            sign_rule: "amount > 0 => outflow/expense; amount < 0 => inflow/credit",
+            patterns_detected: [
+              { id: 1, name: "Alimentação & Delivery recorrente", outflow_usd: 129.60 },
+              { id: 2, name: "Assinaturas de software & ferramentas", outflow_usd: 121.00 },
+              { id: 3, name: "Viagens & despesas pontuais de maior ticket", outflow_usd: 420.00 }
+            ]
+          };
+          responseKind = "patterns";
+          synthesisNote = "Padrões extraídos somando saídas (valores positivos na convenção Plaid) e exibindo tabela comparativa.";
+        } else if (lower.includes("categoria") || lower.includes("transa") || lower.includes("gasto") || lower.includes("extrato")) {
+          intent = "Consultar transações e agrupar saídas por categoria";
+          tools = ["plaid_get_transactions"];
+          requestPayload = {
+            server: "mcp-server-plaid (STDIO via uvx)",
+            tool: "plaid_get_transactions",
+            arguments: {
+              item_id: SANDBOX_DATA.itemMetadata.item_id,
+              include_categories: true,
+              sign_convention: "positive_is_outflow"
+            }
+          };
+          responsePayload = {
+            item_id: SANDBOX_DATA.itemMetadata.item_id,
+            transaction_count: SANDBOX_DATA.transactions.length,
+            sign_convention: "positive_amount_is_outflow",
+            transactions: SANDBOX_DATA.transactions
+          };
+          responseKind = "transactions";
+          synthesisNote = "Transações listadas com sinal explícito da Plaid (positivo = saída/gasto) e consolidação por categoria.";
+        } else {
+          // Padrão: "Qual é o meu saldo?" ou visão geral de contas
+          intent = "Consultar saldos de contas e saldo devedor de cartão";
+          tools = ["plaid_get_accounts"];
+          requestPayload = {
+            server: "mcp-server-plaid (STDIO via uvx)",
+            tool: "plaid_get_accounts",
+            arguments: { item_id: SANDBOX_DATA.itemMetadata.item_id }
+          };
+          responsePayload = {
+            item_id: SANDBOX_DATA.itemMetadata.item_id,
+            accounts: SANDBOX_DATA.accounts.map((acc) => ({
+              name: acc.name,
+              type: acc.type,
+              available_usd: acc.available_usd,
+              current_usd: acc.current_usd,
+              limit_usd: acc.limit_usd
+            }))
+          };
+          responseKind = "balances";
+          synthesisNote = "Saldos apresentados separando contas de depósito (disponível) e cartão de crédito (dívida / limite restante).";
+        }
+
+        const traceEntry = {
+          id: traceId,
+          timestamp,
+          userQuery: text,
+          intent,
+          tools,
+          requestPayload,
+          responsePayload,
+          synthesisNote
+        };
+
+        appState.traces.unshift(traceEntry);
+        appState.selectedTraceId = traceId;
+
+        const assistantMessage = {
+          id: "msg_" + Date.now() + "_a",
+          role: "assistant",
+          timestamp,
+          traceId,
+          kind: responseKind,
+          currency: effectiveCurrency
+        };
+
+        appState.messages.push(
+          {
+            id: "msg_" + Date.now() + "_u",
+            role: "user",
+            timestamp,
+            text
+          },
+          assistantMessage
+        );
+
+        renderAll();
+      }
+
+      /**
+       * Constrói o HTML interno de uma resposta rica do assistente.
+       */
+      function buildAssistantBodyHTML(msg) {
+        const curr = msg.currency || appState.currency;
+        const rateNote = curr === "BRL"
+          ? `<span class="text-[11px] text-emerald-300 font-mono">Convertido em BRL (taxa declarada: 1 USD = ${FX_RATE_USD_TO_BRL.toFixed(2)} BRL)</span>`
+          : `<span class="text-[11px] text-slate-400 font-mono">Valores base em USD (altere para BRL no topo quando quiser)</span>`;
+
+        if (msg.kind === "balances") {
+          const checking = SANDBOX_DATA.accounts.find((a) => a.account_id === "acc_chk_001");
+          const savings = SANDBOX_DATA.accounts.find((a) => a.account_id === "acc_sav_002");
+          const credit = SANDBOX_DATA.accounts.find((a) => a.account_id === "acc_cc_003");
+          const totalCashUsd = checking.available_usd + savings.available_usd;
+
+          return `
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-sm text-slate-100">
+                  Aqui está o panorama das suas contas fictícias no sandbox (<strong>${SANDBOX_DATA.itemMetadata.institution}</strong>):
+                </p>
+                ${rateNote}
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div class="rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-3">
+                  <div class="text-[11px] uppercase tracking-wider text-emerald-300 font-semibold">Conta Corrente (Disponível)</div>
+                  <div class="text-lg font-bold text-white mt-1">${formatMoney(checking.available_usd, curr)}</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">Final ••${checking.mask} • Dinheiro disponível</div>
+                </div>
+
+                <div class="rounded-xl border border-indigo-500/30 bg-indigo-950/30 p-3">
+                  <div class="text-[11px] uppercase tracking-wider text-indigo-300 font-semibold">Reserva / Poupança</div>
+                  <div class="text-lg font-bold text-white mt-1">${formatMoney(savings.available_usd, curr)}</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">Final ••${savings.mask} • Caixa líquido total: ${formatMoney(totalCashUsd, curr)}</div>
+                </div>
+
+                <div class="rounded-xl border border-rose-500/35 bg-rose-950/30 p-3">
+                  <div class="text-[11px] uppercase tracking-wider text-rose-300 font-semibold">Cartão de Crédito (Dívida)</div>
+                  <div class="text-lg font-bold text-white mt-1">${formatMoney(credit.current_usd, curr)}</div>
+                  <div class="text-[11px] text-slate-300 mt-0.5">Limite disponível: <strong>${formatMoney(credit.available_usd, curr)}</strong> de ${formatMoney(credit.limit_usd, curr)}</div>
+                </div>
+              </div>
+
+              <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-xs text-slate-300">
+                <strong>Como ler esses números:</strong> Em contas de depósito (corrente/poupança), o saldo indica <strong>dinheiro disponível</strong>. No cartão de crédito, o saldo atual (<strong>${formatMoney(credit.current_usd, curr)}</strong>) indica <strong>valor utilizado / dívida da fatura</strong>, e não saldo em caixa.
+              </div>
+            </div>
+          `;
+        }
+
+        if (msg.kind === "credit_debt") {
+          const credit = SANDBOX_DATA.accounts.find((a) => a.type === "credit");
+          return `
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-sm text-slate-100">
+                  O saldo de um cartão de crédito funciona como <strong>linha de crédito utilizada</strong>, e não como dinheiro parado na conta:
+                </p>
+                ${rateNote}
+              </div>
+
+              <ul class="space-y-2 text-xs sm:text-sm text-slate-200 list-disc pl-5">
+                <li><strong>Saldo atual / devedor (${formatMoney(credit.current_usd, curr)}):</strong> soma das compras feitas no cartão que ainda serão pagas na fatura.</li>
+                <li><strong>Limite disponível (${formatMoney(credit.available_usd, curr)}):</strong> quanto você ainda pode gastar antes de atingir o limite total de <strong>${formatMoney(credit.limit_usd, curr)}</strong>.</li>
+                <li><strong>Diferença para conta corrente:</strong> na conta corrente, o saldo positivo é recurso seu disponível; no cartão, o valor em aberto é uma obrigação/dívida com o emissor até a quitação da fatura.</li>
+              </ul>
+            </div>
+          `;
+        }
+
+        if (msg.kind === "patterns") {
+          const p1 = 46.80 + 18.60 + 64.20; // 129.60
+          const p2 = 89.00 + 32.00;         // 121.00
+          const p3 = 420.00;                // 420.00
+
+          return `
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-sm text-slate-100">
+                  Analisando as transações do sandbox (lembrando que na Plaid <strong>valor positivo (+) é saída/gasto</strong>), identifiquei <strong>3 padrões principais</strong>:
+                </p>
+                ${rateNote}
+              </div>
+
+              <div class="overflow-x-auto rounded-xl border border-slate-800">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead class="bg-slate-950 text-slate-300 uppercase tracking-wider">
+                    <tr>
+                      <th class="py-2.5 px-3 border-b border-slate-800">#</th>
+                      <th class="py-2.5 px-3 border-b border-slate-800">Padrão Observado</th>
+                      <th class="py-2.5 px-3 border-b border-slate-800">Comportamento</th>
+                      <th class="py-2.5 px-3 border-b border-slate-800 text-right">Total de Saídas</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/80 bg-slate-900/60">
+                    <tr>
+                      <td class="py-2.5 px-3 font-mono text-indigo-300">1</td>
+                      <td class="py-2.5 px-3 font-medium text-white">Delivery &amp; Alimentação fora</td>
+                      <td class="py-2.5 px-3 text-slate-300">Pedidos recorrentes e refeições em apps/restaurantes</td>
+                      <td class="py-2.5 px-3 text-right font-mono text-rose-300 font-semibold">+${formatMoney(p1, curr)}</td>
+                    </tr>
+                    <tr>
+                      <td class="py-2.5 px-3 font-mono text-indigo-300">2</td>
+                      <td class="py-2.5 px-3 font-medium text-white">Assinaturas recorrentes</td>
+                      <td class="py-2.5 px-3 text-slate-300">Ferramentas de nuvem, produtividade e software</td>
+                      <td class="py-2.5 px-3 text-right font-mono text-rose-300 font-semibold">+${formatMoney(p2, curr)}</td>
+                    </tr>
+                    <tr>
+                      <td class="py-2.5 px-3 font-mono text-indigo-300">3</td>
+                      <td class="py-2.5 px-3 font-medium text-white">Viagens &amp; tickets maiores</td>
+                      <td class="py-2.5 px-3 text-slate-300">Compras pontuais de maior valor (ex.: passagens aéreas)</td>
+                      <td class="py-2.5 px-3 text-right font-mono text-rose-300 font-semibold">+${formatMoney(p3, curr)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        }
+
+        if (msg.kind === "transactions") {
+          // Agrupa por categoria somando valores positivos (saídas)
+          const byCategory = new Map();
+          SANDBOX_DATA.transactions.forEach((tx) => {
+            const current = byCategory.get(tx.category) || 0;
+            const outflow = tx.amount_usd > 0 ? tx.amount_usd : 0;
+            byCategory.set(tx.category, current + outflow);
+          });
+
+          const categoryRows = Array.from(byCategory.entries())
+            .map(([cat, totalOut]) => `
+              <li class="flex items-center justify-between rounded-lg bg-slate-950/70 border border-slate-800/80 px-3 py-1.5 text-xs">
+                <span class="text-slate-200">${cat}</span>
+                <span class="font-mono text-rose-300 font-medium">Saídas: +${formatMoney(totalOut, curr)}</span>
+              </li>
+            `)
+            .join("");
+
+          const txRows = SANDBOX_DATA.transactions
+            .map((tx) => {
+              const isOutflow = tx.amount_usd > 0;
+              const signPrefix = isOutflow ? "+" : "";
+              const badgeClass = isOutflow
+                ? "text-rose-300 font-semibold"
+                : "text-emerald-300 font-semibold";
+              const labelType = isOutflow ? "Saída (+)" : "Entrada/Crédito (-)";
+
+              return `
+                <tr class="hover:bg-slate-800/40">
+                  <td class="py-2 px-2.5 font-mono text-slate-400 whitespace-nowrap">${tx.date}</td>
+                  <td class="py-2 px-2.5 text-white font-medium">${tx.merchant}</td>
+                  <td class="py-2 px-2.5 text-slate-300">${tx.category}</td>
+                  <td class="py-2 px-2.5 text-slate-400 text-[11px]">${labelType}</td>
+                  <td class="py-2 px-2.5 text-right font-mono ${badgeClass} whitespace-nowrap">${signPrefix}${formatMoney(tx.amount_usd, curr)}</td>
+                </tr>
+              `;
+            })
+            .join("");
+
+          return `
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-sm text-slate-100">
+                  Transações e gastos por categoria (na Plaid, <strong>valor positivo (+) = saída/gasto</strong>):
+                </p>
+                ${rateNote}
+              </div>
+
+              <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-indigo-300 mb-1.5">
+                  Resumo por categoria (saídas)
+                </div>
+                <ul class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  ${categoryRows}
+                </ul>
+              </div>
+
+              <div class="overflow-x-auto rounded-xl border border-slate-800">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead class="bg-slate-950 text-slate-300 uppercase tracking-wider">
+                    <tr>
+                      <th class="py-2 px-2.5 border-b border-slate-800">Data</th>
+                      <th class="py-2 px-2.5 border-b border-slate-800">Descrição</th>
+                      <th class="py-2 px-2.5 border-b border-slate-800">Categoria</th>
+                      <th class="py-2 px-2.5 border-b border-slate-800">Sinal</th>
+                      <th class="py-2 px-2.5 border-b border-slate-800 text-right">Valor</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/80 bg-slate-900/60">
+                    ${txRows}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        }
+
+        // pluggy_item
+        return `
+          <div class="space-y-3">
+            <p class="text-sm text-slate-100">
+              Na arquitetura da <strong>Pluggy</strong>, um <strong>Item</strong> representa a conexão de um usuário a uma instituição financeira específica (como um banco ou emissor de cartão).
+            </p>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-200 list-disc pl-5">
+              <li><strong>O que ele agrupa:</strong> credenciais/consentimento da conexão, status de sincronização (atualizando, pendente, erro de autenticação) e os dados retornados (contas, transações, investimentos e identidade).</li>
+              <li><strong>Papel no fluxo MCP:</strong> o servidor MCP da Pluggy (<code class="text-indigo-300">https://mcp.pluggy.ai/mcp</code>) expõe a documentação e ferramentas para o assistente explicar como itens e conexões funcionam.</li>
+              <li><strong>Atenção ao laboratório:</strong> os dados exibidos aqui vêm de um <strong>sandbox fictício inspirado na Plaid</strong> e não representam consentimento Open Finance real em produção.</li>
+            </ul>
+          </div>
+        `;
+      }
+
+      function renderQuickChips() {
+        dom.quickChips.innerHTML = QUICK_PROMPTS.map((q) => `
+          <button
+            type="button"
+            data-prompt="${q.replace(/"/g, "&quot;")}"
+            class="quick-chip rounded-full bg-slate-900 hover:bg-indigo-600/25 border border-slate-700/80 hover:border-indigo-400/50 px-3 py-1 text-xs text-slate-200 hover:text-white transition cursor-pointer"
+          >
+            ${q}
+          </button>
+        `).join("");
+
+        dom.quickChips.querySelectorAll(".quick-chip").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const promptText = btn.getAttribute("data-prompt");
+            if (promptText) {
+              dom.chatError.classList.add("hidden");
+              processUserQuery(promptText);
+            }
+          });
+        });
+      }
+
+      function renderMessages() {
+        dom.chatMessages.innerHTML = appState.messages.map((m) => {
+          if (m.role === "user") {
+            return `
+              <div class="animate-msg flex justify-end">
+                <div class="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-2.5 text-sm text-white shadow-md">
+                  <div>${escapeHtml(m.text)}</div>
+                  <div class="text-[10px] text-indigo-200/80 mt-1 text-right">${m.timestamp}</div>
+                </div>
+              </div>
+            `;
+          }
+
+          const isSelectedTrace = appState.selectedTraceId === m.traceId;
+          return `
+            <div class="animate-msg flex justify-start">
+              <div class="w-full max-w-[96%] sm:max-w-[92%] rounded-2xl rounded-bl-sm border ${isSelectedTrace ? "border-indigo-500/60" : "border-slate-800"} bg-slate-950/80 p-3.5 sm:p-4 shadow-md">
+                <div class="flex items-center justify-between gap-2 mb-2.5 pb-2 border-b border-slate-800/80">
+                  <span class="text-xs font-semibold text-indigo-300">Assistente MCP • Sandbox</span>
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      data-trace-id="${m.traceId}"
+                      class="inspect-trace-btn text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 hover:bg-indigo-600/30 text-indigo-200 border border-slate-700 transition cursor-pointer"
+                    >
+                      Ver MCP Trace
+                    </button>
+                    <span class="text-[10px] text-slate-500">${m.timestamp}</span>
+                  </div>
+                </div>
+                ${buildAssistantBodyHTML(m)}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        dom.chatMessages.querySelectorAll(".inspect-trace-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-trace-id");
+            if (id) {
+              appState.selectedTraceId = id;
+              renderTracePanel();
+              renderMessages();
+            }
+          });
+        });
+
+        dom.chatMessages.scrollTop = dom.chatMessages.scrollHeight;
+      }
+
+      function renderTracePanel() {
+        const currentTrace =
+          appState.traces.find((t) => t.id === appState.selectedTraceId) || appState.traces[0];
+
+        if (!currentTrace) {
+          dom.traceContent.innerHTML = `<p class="text-xs text-slate-400">Nenhum trace disponível.</p>`;
+          return;
+        }
+
+        dom.activeTraceSummary.textContent =
+          `Trace ${currentTrace.id.slice(-6)} • Tool: ${currentTrace.tools.join(", ")}`;
+
+        const historyButtons = appState.traces.slice(0, 5).map((t, idx) => {
+          const active = t.id === currentTrace.id;
+          return `
+            <button
+              type="button"
+              data-select-trace="${t.id}"
+              class="text-left px-2.5 py-1.5 rounded-lg text-xs border transition cursor-pointer truncate ${
+                active
+                  ? "bg-indigo-600/25 border-indigo-400/60 text-white font-medium"
+                  : "bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200"
+              }"
+            >
+              ${idx === 0 ? "Atual: " : ""}${escapeHtml(t.userQuery)}
+            </button>
+          `;
+        }).join("");
+
+        dom.traceContent.innerHTML = `
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Histórico recente de execuções
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${historyButtons}
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+              <div class="text-[11px] font-mono uppercase text-indigo-300">Passo 1 • User Intent</div>
+              <div class="text-xs sm:text-sm text-white font-medium mt-1">${escapeHtml(currentTrace.intent)}</div>
+              <div class="text-[11px] text-slate-400 mt-1">Pergunta: "${escapeHtml(currentTrace.userQuery)}"</div>
+            </div>
+
+            <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+              <div class="text-[11px] font-mono uppercase text-emerald-300">Passo 2 • Tool Selected</div>
+              <div class="flex flex-wrap gap-1.5 mt-1.5">
+                ${currentTrace.tools.map((tool) => `
+                  <code class="text-xs px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-200 border border-emerald-500/30">${tool}</code>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+              <div class="text-[11px] font-mono uppercase text-amber-300 mb-1.5">Passo 3 • MCP Request / Response Payload</div>
+              <div class="text-[11px] text-slate-400 mb-1">Request:</div>
+              <pre class="text-[11px] font-mono bg-slate-900 border border-slate-800 rounded-lg p-2.5 overflow-x-auto text-slate-200">${escapeHtml(JSON.stringify(currentTrace.requestPayload, null, 2))}</pre>
+              <div class="text-[11px] text-slate-400 mt-2 mb-1">Response (Sandbox):</div>
+              <pre class="text-[11px] font-mono bg-slate-900 border border-slate-800 rounded-lg p-2.5 overflow-x-auto text-emerald-200/90 max-h-52 overflow-y-auto">${escapeHtml(JSON.stringify(currentTrace.responsePayload, null, 2))}</pre>
+            </div>
+
+            <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+              <div class="text-[11px] font-mono uppercase text-violet-300">Passo 4 • Natural Language Synthesis</div>
+              <p class="text-xs text-slate-200 mt-1 leading-relaxed">${escapeHtml(currentTrace.synthesisNote)}</p>
+            </div>
+          </div>
+        `;
+
+        dom.traceContent.querySelectorAll("[data-select-trace]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-select-trace");
+            if (id) {
+              appState.selectedTraceId = id;
+              renderTracePanel();
+            }
+          });
+        });
+      }
+
+      function generateReadmeMarkdown() {
+        return `# Assistente Financeiro via MCP (Sandbox)
+
+> **Aviso Importante:** Todos os dados exibidos neste projeto são **fictícios de laboratório/sandbox** (inspirados na Plaid e na documentação da Pluggy) e **não representam Open Finance real** nem saldos bancários reais.
+
+## 1. Onde o cliente está, o que o assistente responde e origem dos dados
+- **Contexto de uso:** Interface conversacional em português para consultar saldos, fatura/dívida de cartão de crédito, transações, padrões de gasto e conceitos de Open Finance/Item.
+- **Origem dos dados:** Dados simulados de sandbox (em ambiente de laboratório com servidor MCP da Plaid para dados fictícios e documentação da Pluggy para explicar o conceito de *Item* e o contexto brasileiro). Na convenção da Plaid, **valores positivos (+) nas transações representam saída/gasto**.
+
+## 2. Configuração dos Servidores MCP
+- **Pluggy (Streamable HTTP):**
+  - URL: \`https://mcp.pluggy.ai/mcp\` (sem chave para consulta de documentação/ferramentas HTTP).
+  - Verificação com \`/mcp\` e consulta sobre o que é um **Item**.
+- **Plaid (STDIO via \`uvx\`):**
+  - Configurar \`PLAID_CLIENT_ID\` e \`PLAID_SECRET\` (ambiente *Sandbox*) nas variáveis de ambiente do servidor MCP (nunca expor em código ou prints).
+  - Comando via \`uvx\` executando \`mcp-server-plaid\` no transporte STDIO.
+
+## 3. Especificação / Prompt (OpenSpec) e Ajustes
+- Especificação estruturada em português definindo idioma, distinção clara entre **saldo disponível em conta** e **saldo devedor/dívida de cartão**, tabelas de transações/padrões e aviso explícito de dados fictícios.
+- Ajustes iterativos: separação visual entre limite disponível e saldo utilizado do cartão, conversão opcional para BRL com taxa declarada (\`1.00 USD = ${FX_RATE_USD_TO_BRL.toFixed(2)} BRL\`) e painel de rastreamento do fluxo MCP.
+
+## 4. Checklist de Segurança e Entrega
+- [x] Aviso visível de dados fictícios/sandbox (não é Open Finance real).
+- [x] Nenhuma chave, token ou segredo versionado ou exibido em tela/print.
+- [x] Repositório público na conta do GitHub, nome em minúsculas e sem acento, link do repositório enviado corretamente.
+`;
+      }
+
+      function renderReadmeModal() {
+        const md = generateReadmeMarkdown();
+        dom.readmeBody.innerHTML = `
+          <div class="rounded-xl border border-amber-400/30 bg-amber-950/30 p-3.5 text-xs text-amber-100">
+            <strong>Checklist antes de publicar no GitHub:</strong> garanta que o aviso de dados fictícios esteja visível, que nenhuma chave (<code class="text-amber-200">PLAID_SECRET</code>, tokens, senhas) apareça no código ou em prints, e que o link enviado seja o do <strong>repositório público</strong> (nome legível, minúsculas e sem acento).
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+              <h4 class="font-semibold text-indigo-300 mb-1.5">1. Pluggy MCP (Streamable HTTP)</h4>
+              <p class="text-xs text-slate-300">Endpoint: <code class="text-indigo-200">https://mcp.pluggy.ai/mcp</code> (sem chave). Use <code class="text-indigo-200">/mcp</code> para conferir a conexão e pergunte o que é um <strong>Item</strong>.</p>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+              <h4 class="font-semibold text-emerald-300 mb-1.5">2. Plaid MCP (STDIO + uvx)</h4>
+              <p class="text-xs text-slate-300">Execute <code class="text-emerald-200">mcp-server-plaid</code> via <code class="text-emerald-200">uvx</code> passando <code class="text-emerald-200">PLAID_CLIENT_ID</code> e <code class="text-emerald-200">PLAID_SECRET</code> (Sandbox) como variáveis de ambiente.</p>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Prévia do README.md
+            </div>
+            <pre class="text-xs font-mono bg-slate-950 border border-slate-800 rounded-xl p-4 overflow-x-auto text-slate-200 whitespace-pre-wrap">${escapeHtml(md)}</pre>
+          </div>
+        `;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderAll() {
+        updateCurrencyToggleUI();
+        renderMessages();
+        renderTracePanel();
+      }
+
+      function seedInitialConversation() {
+        appState.messages = [];
+        appState.traces = [];
+        appState.selectedTraceId = null;
+
+        // Dispara consulta inicial para popular o trace e a primeira resposta útil
+        const initialQuery = "Qual é o meu saldo?";
+        const timestamp = new Date().toLocaleTimeString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        });
+        const traceId = "trace_initial_001";
+
+        appState.traces.push({
+          id: traceId,
+          timestamp,
+          userQuery: initialQuery,
+          intent: "Consultar saldos de contas e saldo devedor de cartão",
+          tools: ["plaid_get_accounts"],
+          requestPayload: {
+            server: "mcp-server-plaid (STDIO via uvx)",
+            tool: "plaid_get_accounts",
+            arguments: { item_id: SANDBOX_DATA.itemMetadata.item_id }
+          },
+          responsePayload: {
+            item_id: SANDBOX_DATA.itemMetadata.item_id,
+            accounts: SANDBOX_DATA.accounts.map((acc) => ({
+              name: acc.name,
+              type: acc.type,
+              available_usd: acc.available_usd,
+              current_usd: acc.current_usd,
+              limit_usd: acc.limit_usd
+            }))
+          },
+          synthesisNote: "Saldos apresentados separando contas de depósito (disponível) e cartão de crédito (dívida / limite restante)."
+        });
+
+        appState.selectedTraceId = traceId;
+        appState.messages.push(
+          {
+            id: "msg_init_u",
+            role: "user",
+            timestamp,
+            text: initialQuery
+          },
+          {
+            id: "msg_init_a",
+            role: "assistant",
+            timestamp,
+            traceId,
+            kind: "balances",
+            currency: appState.currency
+          }
+        );
+
+        renderAll();
+      }
+
+      // Event Listeners
+      dom.btnUsd.addEventListener("click", () => {
+        appState.currency = "USD";
+        renderAll();
+      });
+
+      dom.btnBrl.addEventListener("click", () => {
+        appState.currency = "BRL";
+        renderAll();
+      });
+
+      dom.chatForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = dom.chatInput.value.trim();
+        if (!val) {
+          dom.chatError.textContent = "Digite uma pergunta ou clique em um dos atalhos acima.";
+          dom.chatError.classList.remove("hidden");
+          return;
+        }
+        dom.chatError.classList.add("hidden");
+        dom.chatInput.value = "";
+        processUserQuery(val);
+      });
+
+      dom.btnClearChat.addEventListener("click", () => {
+        dom.chatError.classList.add("hidden");
+        seedInitialConversation();
+      });
+
+      dom.btnOpenReadme.addEventListener("click", () => {
+        renderReadmeModal();
+        dom.readmeCopyFeedback.classList.add("hidden");
+        dom.readmeModal.classList.remove("hidden");
+        dom.readmeModal.classList.add("flex");
+      });
+
+      function closeReadmeModal() {
+        dom.readmeModal.classList.add("hidden");
+        dom.readmeModal.classList.remove("flex");
+      }
+
+      dom.btnCloseReadme.addEventListener("click", closeReadmeModal);
+      dom.readmeModal.addEventListener("click", (e) => {
+        if (e.target === dom.readmeModal) {
+          closeReadmeModal();
+        }
+      });
+
+      dom.btnCopyReadme.addEventListener("click", async () => {
+        const md = generateReadmeMarkdown();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(md);
+          } else {
+            const temp = document.createElement("textarea");
+            temp.value = md;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand("copy");
+            document.body.removeChild(temp);
+          }
+          dom.readmeCopyFeedback.classList.remove("hidden");
+        } catch (err) {
+          dom.readmeCopyFeedback.textContent = "Não foi possível copiar automaticamente; selecione o texto abaixo.";
+          dom.readmeCopyFeedback.classList.remove("hidden");
+        }
+      });
+
+      // Inicialização
+      renderQuickChips();
+      seedInitialConversation();
+    })();
+  </script>
+</body>
+</html>
