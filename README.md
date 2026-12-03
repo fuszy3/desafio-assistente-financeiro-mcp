@@ -40,21 +40,21 @@ O chat foi pensado para atender o cliente no momento da decisão financeira (sej
 
 ---
 
-## Melhoria Escolhida e Link do App Publicado
+## Melhoria Escolhida e Acesso ao Projeto
 
 - **Melhoria escolhida:** conversão de valores entre **USD** e **BRL** com taxa declarada e painel interativo de rastreio do fluxo MCP (`MCP Trace`) lado a lado com o chat.
-- **App publicado:** `https://SEU-LINK-DO-APP-PUBLICADO.app` *(substituir após publicar)*
-- **Repositório:** `https://github.com/SEU-USUARIO/assistente-financeiro-mcp`
+- **Execução:** abertura direta do arquivo `assistente_financeiro_via_mcp.html` no navegador a partir do repositório.
+- **Repositório:** `https://github.com/fuszy3/desafio-assistente-financeiro-mcp`
 
 ---
 
 ## Evidências
 
-- *Adicionar aqui prints das tabelas de padrões de gasto / consultas da Plaid e da conversa no web app publicado (sem nenhuma chave ou dado sensível).*
+- *Adicionar aqui prints das tabelas de padrões de gasto / consultas da Plaid e da conversa no web app (sem nenhuma chave ou dado sensível).*
 
 ---
 
 ## Estrutura do Repositório
 
-- `index.html` — aplicação web completa em arquivo único (chat, regras de sandbox, conversão USD/BRL e painel MCP Trace).
+- `assistente_financeiro_via_mcp.html` — aplicação web completa em arquivo único (chat, regras de sandbox, conversão USD/BRL e painel MCP Trace).
 - `README.md` — documentação do projeto, arquitetura, configuração MCP e evidências.
